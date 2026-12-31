@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HydCycle Safe! — Safe Bicycle Tracks in Hyderabad</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root {
+      --primary: #10b981;
+      --primary-dark: #047857;
+      --accent: #0284c7;
+      --warn: #f59e0b;
+      --bg: #f0fdf4;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, #ecfdf5 0%, #e0f2fe 100%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      background: linear-gradient(135deg, #059669 0%, #0284c7 100%);
+      color: #fff;
+      padding: 20px 24px;
+      text-align: center;
+      box-shadow: 0 4px 16px rgba(2, 132, 199, 0.2);
+    }
+    header h1 { margin: 0 0 6px; font-size: 2rem; }
+    header p { margin: 0; opacity: 0.95; font-size: 1rem; }
+    .container {
+      max-width: 1120px;
+      margin: 20px auto;
+      padding: 0 16px 40px;
+    }
+    .tabs {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      border: none;
+      background: #fff;
+      color: var(--text);
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+      transition: all 0.2s;
+    }
+    .tab-btn.active {
+      background: var(--primary-dark);
+      color: #fff;
+    }
+    .controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: #fff;
+      padding: 14px;
+      border-radius: var(--radius);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+      margin-bottom: 18px;
+      align-items: center;
+    }
+    .controls input, .controls select {
+      padding: 10px 12px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      outline: none;
+    }
+    .controls input { flex: 1; min-width: 200px; }
+    .controls input:focus, .controls select:focus { border-color: var(--accent); }
+    .map-card {
+      background: #fff;
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+      margin-bottom: 20px;
+    }
+    #map { height: 400px; width: 100%; }
+    .map-note {
+      font-size: 0.85rem;
+      color: var(--muted);
+      padding: 8px 14px;
+      background: #f8fafc;
+      border-top: 1px solid #e2e8f0;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 16px;
+    }
+    .track-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+      border-top: 5px solid var(--primary);
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .track-card.medium { border-top-color: var(--warn); }
+    .track-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .badge.safe { background: #d1fae5; color: #065f46; }
+    .badge.medium { background: #fef3c7; color: #92400e; }
+    .track-card h3 { margin: 4px 0 6px; font-size: 1.15rem; }
+    .meta { font-size: 0.9rem; color: var(--muted); margin: 4px 0; }
+    .tip {
+      margin-top: 10px;
+      padding: 10px;
+      background: #f0f9ff;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      color: #0c4a6e;
+    }
+    .hidden { display: none !important; }
+    .panel {
+      background: #fff;
+      border-radius: var(--radius);
+      padding: 22px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.06);
+      margin-bottom: 18px;
+    }
+    .checklist-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 12px;
+      margin-bottom: 10px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .checklist-item input { width: 20px; height: 20px; accent-color: var(--primary-dark); }
+    .champ-banner {
+      background: linear-gradient(135deg, #fef08a, #bbf7d0);
+      border: 2px solid #22c55e;
+      color: #14532d;
+      padding: 14px;
+      border-radius: 12px;
+      text-align: center;
+      font-weight: 800;
+      font-size: 1.05rem;
+      margin-top: 14px;
+    }
+    .quiz-q { margin-bottom: 16px; }
+    .quiz-q p { font-weight: 700; margin-bottom: 8px; }
+    .quiz-btn {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 10px 14px;
+      margin-bottom: 6px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      background: #f8fafc;
+      cursor: pointer;
+      font-size: 0.95rem;
+    }
+    .quiz-btn.correct { background: #dcfce7; border-color: #16a34a; color: #14532d; font-weight: 700; }
+    .quiz-btn.wrong { background: #fee2e2; border-color: #dc2626; color: #7f1d1d; }
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 9999;
+    }
+    .modal {
+      background: #fff;
+      max-width: 480px;
+      width: 100%;
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+    }
+    .modal h2 { margin-top: 0; }
+    .close-btn {
+      margin-top: 14px;
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 10px;
+      background: var(--primary-dark);
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.88rem;
+      padding: 12px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🚲 HydCycle Safe!</h1>
+    <p>A kid-friendly browser guide to safe and secure bicycle tracks across Hyderabad</p>
+  </header>
+
+  <div class="container">
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('explore', this)">🗺️ Explore Tracks</button>
+      <button class="tab-btn" onclick="switchTab('safety', this)">🛡️ Safety Checklist & Quiz</button>
+    </div>
+
+    <!-- EXPLORE TAB -->
+    <div id="tab-explore">
+      <div class="controls">
+        <input type="text" id="searchInput" placeholder="Search track name or area (e.g., Gachibowli, Park)..." oninput="renderTracks()" />
+        <select id="safetyFilter" onchange="renderTracks()">
+          <option value="all">All Safety Levels</option>
+          <option value="5">5/5 Safest Only</option>
+          <option value="3">3/5 Moderate Only</option>
+        </select>
+        <select id="sortBy" onchange="renderTracks()">
+          <option value="rating">Sort: Highest Safety</option>
+          <option value="distance">Sort: Shortest First</option>
+        </select>
+      </div>
+
+      <div class="map-card">
+        <div id="map"></div>
+        <div class="map-note">💡 Tip: Tap any colored marker on the Hyderabad map to see track details.</div>
+      </div>
+
+      <div id="trackGrid" class="grid"></div>
+    </div>
+
+    <!-- SAFETY TAB -->
+    <div id="tab-safety" class="hidden">
+      <div class="panel">
+        <h2>✅ Pre-Ride Safety Checklist</h2>
+        <p style="color:var(--muted)">Tick all 6 boxes before you pedal to unlock your <strong>Safe Rider Champion</strong> badge!</p>
+        <div id="checklist"></div>
+        <div id="champBanner" class="champ-banner hidden">🏆 Hooray! You are a Certified HydCycle Safe Rider Champion!</div>
+      </div>
+
+      <div class="panel">
+        <h2>🧠 Mini Safety Quiz</h2>
+        <div id="quiz"></div>
+        <p id="quizScore" style="font-weight:700; color:var(--primary-dark);"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL -->
+  <div id="modalBg" class="modal-bg hidden" onclick="if(event.target===this) closeModal()">
+    <div class="modal" id="modalContent"></div>
+  </div>
+
+  <footer>HydCycle Safe! • Always wear your helmet, stay on the green lane, and ride with an adult buddy!</footer>
+
+  <script>
+    const tracks = [
+      {
+        name: "ORR Cycling Track",
+        area: "Gachibowli",
+        rating: 5,
+        distance: 23,
+        bestTime: "5:00 AM – 8:00 AM",
+        surface: "Smooth dedicated solar-roof track",
+        amenities: "Lighting, water points, security, parking",
+        tip: "Awesome dedicated lane away from traffic—bring water and ride early!",
+        coords: [17.4401, 78.3489]
+      },
+      {
+        name: "Pala Pitta Cycling Park",
+        area: "Kondapur",
+        rating: 5,
+        distance: 3,
+        bestTime: "6:00 AM – 9:00 AM",
+        surface: "Protected park loop with greenery",
+        amenities: "Bike rentals, water, restrooms, benches",
+        tip: "Perfect for kids and beginners because there are no cars inside the park!",
+        coords: [17.4600, 78.3568]
+      },
+      {
+        name: "Sanjeevaiah Park Track",
+        area: "Begumpet",
+        rating: 5,
+        distance: 3.5,
+        bestTime: "6:00 AM – 9:30 AM",
+        surface: "Flat, shaded park paths",
+        amenities: "Shaded benches, water, lake views",
+        tip: "Take it slow near walking paths and ring your bell politely.",
+        coords: [17.4316, 78.4744]
+      },
+      {
+        name: "Hussain Sagar Loop",
+        area: "Necklace Road",
+        rating: 3,
+        distance: 9,
+        bestTime: "5:30 AM – 7:30 AM",
+        surface: "Wide lakeside road with morning riders",
+        amenities: "Food stalls, parks, parking",
+        tip: "Ride early before traffic picks up and always stay close to an adult.",
+        coords: [17.4239, 78.4738]
+      },
+      {
+        name: "KBR Park Perimeter",
+        area: "Jubilee Hills",
+        rating: 3,
+        distance: 4.5,
+        bestTime: "6:00 AM – 8:30 AM",
+        surface: "Outer walkway/road loop around forest park",
+        amenities: "Shade trees, cafes nearby, parking",
+        tip: "Watch out for joggers and morning walkers along the outer loop.",
+        coords: [17.4285, 78.4190]
+      },
+      {
+        name: "Gandipet Lake Trail",
+        area: "Gandipet",
+        rating: 3,
+        distance: 7,
+        bestTime: "6:00 AM – 9:00 AM",
+        surface: "Scenic lakeside trail",
+        amenities: "Open views, breezy mornings, parking",
+        tip: "Wear bright clothes and stay with your family group near the lake edge.",
+        coords: [17.3860, 78.3010]
+      }
+    ];
+
+    const checklistItems = [
+      "Wear your helmet properly",
+      "Check brakes and tire air",
+      "Test your bicycle bell",
+      "Wear bright clothes so you are visible",
+      "Carry a water bottle",
+      "Ride with a parent or adult buddy"
+    ];
+
+    const quizData = [
+      {
+        q: "1. What is the most important gear to wear every time you ride?",
+        options: ["A helmet", "Sunglasses", "Flip-flops"],
+        answer: 0
+      },
+      {
+        q: "2. When is the best time for kids to cycle in Hyderabad?",
+        options: ["Hot afternoon traffic", "Cool early morning or evening", "Late at night without lights"],
+        answer: 1
+      },
+      {
+        q: "3. What should you do when approaching walkers on a park track?",
+        options: ["Speed past silently", "Slow down and ring your bell", "Close your eyes"],
+        answer: 1
+      }
+    ];
+
+    let map, markersLayer;
+    function initMap() {
+      try {
+        map = L.map('map').setView([17.425, 78.395], 11);
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+          attribution: 'Tiles &copy; Esri',
+          maxZoom: 19
+        }).addTo(map);
+        markersLayer = L.layerGroup().addTo(map);
+      } catch (e) {
+        document.getElementById('map').innerHTML = "<div style='padding:24px;text-align:center;color:#64748b'>Map preview requires internet access, but all track cards below work offline!</div>";
+      }
+    }
+
+    function renderTracks() {
+      const q = document.getElementById('searchInput').value.toLowerCase();
+      const sf = document.getElementById('safetyFilter').value;
+      const sortBy = document.getElementById('sortBy').value;
+
+      let filtered = tracks.filter(t => {
+        const matchQ = t.name.toLowerCase().includes(q) || t.area.toLowerCase().includes(q);
+        const matchS = sf === 'all' || String(t.rating) === sf;
+        return matchQ && matchS;
+      });
+
+      if (sortBy === 'rating') filtered.sort((a, b) => b.rating - a.rating || a.distance - b.distance);
+      else filtered.sort((a, b) => a.distance - b.distance);
+
+      const grid = document.getElementById('trackGrid');
+      grid.innerHTML = filtered.map(t => `
+        <div class="track-card ${t.rating < 5 ? 'medium' : ''}" onclick="openModal('${t.name}')">
+          <span class="badge ${t.rating === 5 ? 'safe' : 'medium'}">
+            ${'★'.repeat(t.rating)}${'☆'.repeat(5 - t.rating)} (${t.rating}/5 Safety)
+          </span>
+          <h3>${t.name}</h3>
+          <div class="meta">📍 ${t.area} • 📏 ${t.distance} km</div>
+          <div class="meta">⏰ Best Time: ${t.bestTime}</div>
+          <div class="tip">💡 ${t.tip}</div>
+        </div>
+      `).join('');
+
+      if (markersLayer) {
+        markersLayer.clearLayers();
+        filtered.forEach(t => {
+          const color = t.rating === 5 ? '#10b981' : '#f59e0b';
+          const m = L.circleMarker(t.coords, {
+            radius: 10, fillColor: color, color: '#fff', weight: 2, fillOpacity: 0.9
+          }).addTo(markersLayer);
+          m.bindPopup(`<b>${t.name}</b><br>${t.area} • ${t.rating}/5 Safety<br>Best: ${t.bestTime}`);
+        });
+      }
+    }
+
+    function openModal(name) {
+      const t = tracks.find(x => x.name === name);
+      if (!t) return;
+      document.getElementById('modalContent').innerHTML = `
+        <span class="badge ${t.rating === 5 ? 'safe' : 'medium'}">${t.rating}/5 Safety Rating</span>
+        <h2>${t.name}</h2>
+        <p><strong>📍 Area:</strong> ${t.area}</p>
+        <p><strong>📏 Distance:</strong> ${t.distance} km</p>
+        <p><strong>⏰ Best Time:</strong> ${t.bestTime}</p>
+        <p><strong>🛣️ Surface:</strong> ${t.surface}</p>
+        <p><strong>✨ Amenities:</strong> ${t.amenities}</p>
+        <div class="tip"><strong>Kid's Safety Tip:</strong> ${t.tip}</div>
+        <button class="close-btn" onclick="closeModal()">Got it!</button>
+      `;
+      document.getElementById('modalBg').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('modalBg').classList.add('hidden');
+    }
+
+    function switchTab(tab, btn) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-explore').classList.toggle('hidden', tab !== 'explore');
+      document.getElementById('tab-safety').classList.toggle('hidden', tab !== 'safety');
+      if (tab === 'explore' && map) setTimeout(() => map.invalidateSize(), 150);
+    }
+
+    function renderChecklist() {
+      const el = document.getElementById('checklist');
+      el.innerHTML = checklistItems.map(item => `
+        <label class="checklist-item">
+          <input type="checkbox" onchange="updateChecklist()" />
+          <span>${item}</span>
+        </label>
+      `).join('');
+    }
+
+    function updateChecklist() {
+      const boxes = document.querySelectorAll('#checklist input[type="checkbox"]');
+      const allChecked = Array.from(boxes).every(b => b.checked);
+      document.getElementById('champBanner').classList.toggle('hidden', !allChecked);
+    }
+
+    let quizAnswered = {};
+    function renderQuiz() {
+      const el = document.getElementById('quiz');
+      el.innerHTML = quizData.map((q, qi) => `
+        <div class="quiz-q" id="q-${qi}">
+          <p>${q.q}</p>
+          ${q.options.map((opt, oi) => `
+            <button class="quiz-btn" onclick="answerQuiz(${qi}, ${oi}, this)">${opt}</button>
+          `).join('')}
+        </div>
+      `).join('');
+    }
+
+    function answerQuiz(qi, oi, btn) {
+      const parent = document.getElementById('q-' + qi);
+      parent.querySelectorAll('.quiz-btn').forEach(b => b.classList.remove('correct', 'wrong'));
+      const isCorrect = oi === quizData[qi].answer;
+      btn.classList.add(isCorrect ? 'correct' : 'wrong');
+      quizAnswered[qi] = isCorrect;
+      const score = Object.values(quizAnswered).filter(Boolean).length;
+      document.getElementById('quizScore').textContent = `Score: ${score} / ${quizData.length}`;
+    }
+
+    initMap();
+    renderTracks();
+    renderChecklist();
+    renderQuiz();
+  </script>
+</body>
+</html>
